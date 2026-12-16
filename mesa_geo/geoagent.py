@@ -79,9 +79,15 @@ class GeoAgent(Agent, GeoBase):
         Return a GeoJSON Feature. Removes geometry from attributes.
         """
 
-        properties = dict(vars(self))
+        # Private attributes (such as ``_crs``, a pyproj CRS object) are internal
+        # state, not feature properties, and would make the output impossible to
+        # serialize as GeoJSON.
+        properties = {
+            key: value
+            for key, value in vars(self).items()
+            if not key.startswith("_") and key != "geometry"
+        }
         properties["model"] = str(self.model)
-        geometry = properties.pop("geometry")
         geometry = self.get_transformed_geometry(self.model.space.transformer)
 
         return {

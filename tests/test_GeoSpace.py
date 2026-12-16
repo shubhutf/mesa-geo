@@ -1,3 +1,4 @@
+import json
 import random
 import re
 import unittest
@@ -422,3 +423,23 @@ class TestGeoSpace(unittest.TestCase):
         self.assertEqual(space.get_layer("image_layer").crs.to_epsg(), 3857)
         self.assertEqual(space.get_layer("vector_layer").crs.to_epsg(), 3857)
         self.assertEqual(space.get_layer("layer_3").crs.to_epsg(), 3857)
+
+    def test_geo_interface_is_json_serializable(self):
+        space = mg.GeoSpace(crs="epsg:3857")
+        self.model.space = space
+        agent = mg.GeoAgent(model=self.model, geometry=Point(1, 1), crs="epsg:3857")
+        agent.name = "agent_1"
+        space.add_agents(agent)
+
+        feature_collection = space.__geo_interface__
+        # Must not raise: GeoJSON output has to be plain JSON.
+        json.dumps(feature_collection)
+
+        self.assertEqual(feature_collection["type"], "FeatureCollection")
+        self.assertEqual(len(feature_collection["features"]), 1)
+
+        properties = feature_collection["features"][0]["properties"]
+        self.assertEqual(properties["name"], "agent_1")
+        self.assertEqual(properties["unique_id"], agent.unique_id)
+        self.assertNotIn("geometry", properties)
+        self.assertFalse(any(key.startswith("_") for key in properties))
